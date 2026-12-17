@@ -123,6 +123,10 @@ $ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"name":"A","code"
 HTTP/1.1 400 Bad Request
 {"error":{"status":400,"message":"Validation failed","details":[{"field":"name","message":"Path `name` (`A`, length 1) is shorter than the minimum allowed length (2)."}]}}
 
+$ curl.exe -i -X PATCH -H 'Content-Type: application/json' --data-raw '{"title":""}' http://localhost:8080/api/tasks/6b23dc27d233e97369168399
+HTTP/1.1 400 Bad Request
+{"error":{"status":400,"message":"Validation failed","details":[{"field":"title","message":"Path `title` is required."}]}}
+
 $ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"name":"Duplicate","code":"web101"}' http://localhost:8080/api/courses
 HTTP/1.1 409 Conflict
 {"error":{"status":409,"message":"Duplicate value"}}
@@ -168,6 +172,14 @@ HTTP/1.1 200 OK
 $ curl.exe -i 'http://localhost:8080/api/tasks?page=2&limit=2'
 HTTP/1.1 200 OK
 {"items":[{"course":{"code":"CS201","name":"Data Structures","id":"6b23dc27d233e9736916839a"},"title":"Review Data Structures","createdAt":"2026-12-17T12:57:11.024Z","status":"todo","updatedAt":"2026-12-17T12:57:11.024Z","id":"6b23dc27d233e9736916839b"},{"course":{"code":"WEB101","name":"Web Programming","id":"6b23dc27d233e97369168398"},"title":"Review Web Programming","createdAt":"2026-12-17T12:57:11.017Z","status":"todo","updatedAt":"2026-12-17T12:57:11.017Z","id":"6b23dc27d233e97369168399"}],"page":2,"limit":2,"total":4}
+
+$ curl.exe -i 'http://localhost:8080/api/tasks?status=invalid'
+HTTP/1.1 400 Bad Request
+{"error":{"status":400,"message":"Invalid status"}}
+
+$ curl.exe -i 'http://localhost:8080/api/tasks?page=0&limit=2'
+HTTP/1.1 400 Bad Request
+{"error":{"status":400,"message":"Invalid pagination values"}}
 ```
 
 ### Persistence and browser refresh
