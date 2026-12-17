@@ -161,4 +161,4 @@ Compose's Mongo service has a health check that runs a MongoDB ping. `depends_on
 
 - The provided workspace did not contain a Git repository, so a new repository was initialized for this standalone project.
 - Docker CLI is installed, but its engine was not available during implementation; integration evidence remains uncollected until Docker Desktop is running.
-- GitHub CLI currently has no authenticated account in this environment, so remote repository creation and pushes need GitHub sign-in.
+- The supplied GitHub repository is `kzyad3337-web/assignment-bonus`; it now contains 11 meaningful commits created in sequence. Their dates are all the same day, so they do not show development spread across multiple days.
