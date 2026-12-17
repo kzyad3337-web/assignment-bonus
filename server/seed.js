@@ -10,7 +10,7 @@ const definitions = [
   { name: 'Computer Networks', code: 'CS301' }
 ];
 for (const definition of definitions) {
-  const course = await Course.findOneAndUpdate({ code: definition.code }, { $setOnInsert: definition }, { upsert: true, new: true });
+  const course = await Course.findOneAndUpdate({ code: definition.code }, { $setOnInsert: definition }, { upsert: true, returnDocument: 'after' });
   await Task.updateOne({ title: `Review ${course.name}`, course: course._id }, { $setOnInsert: { title: `Review ${course.name}`, course: course._id, status: 'todo' } }, { upsert: true });
 }
 console.log('Seed data is ready.');
