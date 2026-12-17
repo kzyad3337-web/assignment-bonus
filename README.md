@@ -89,6 +89,8 @@ The seed script upserts three courses and one task per course using stable ident
 docker compose exec api node seed.js
 ```
 
+Running `docker compose exec -T api node seed.js` twice returned `Seed data is ready.` both times and did not create duplicates.
+
 ## Testing evidence
 
 The stack was built and started with `docker compose up -d --build` on 17 December 2026. `docker compose ps` showed only nginx publishing a host port:
@@ -143,6 +145,18 @@ HTTP/1.1 404 Not Found
 The live API returned `201 Created` when creating course `TST901` (id `6b23dc7307d15eeb91341b0c`) and its task (id `6b23dc7e07d15eeb91341b0d`). `PATCH /api/tasks/6b23dc7e07d15eeb91341b0d` returned `200 OK` with the changed title and status `doing`. Course PATCH returned `200 OK` when changing the seeded Web Programming name; the original name was restored. After persistence was checked, deleting the task and its course each returned `204 No Content`.
 
 ```text
+$ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"name":"Integration Testing","code":"TST901"}' http://localhost:8080/api/courses
+HTTP/1.1 201 Created
+{"name":"Integration Testing","code":"TST901","createdAt":"2026-12-17T12:58:27.673Z","updatedAt":"2026-12-17T12:58:27.673Z","id":"6b23dc7307d15eeb91341b0c"}
+
+$ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"title":"Exercise task endpoints","course":"6b23dc7307d15eeb91341b0c","status":"todo"}' http://localhost:8080/api/tasks
+HTTP/1.1 201 Created
+{"title":"Exercise task endpoints","course":{"name":"Integration Testing","code":"TST901","id":"6b23dc7307d15eeb91341b0c"},"status":"todo","createdAt":"2026-12-17T12:58:38.581Z","updatedAt":"2026-12-17T12:58:38.581Z","id":"6b23dc7e07d15eeb91341b0d"}
+
+$ curl.exe -i -X PATCH -H 'Content-Type: application/json' --data-raw '{"status":"doing","title":"Exercise task endpoints (updated)"}' http://localhost:8080/api/tasks/6b23dc7e07d15eeb91341b0d
+HTTP/1.1 200 OK
+{"title":"Exercise task endpoints (updated)","course":{"name":"Integration Testing","code":"TST901","id":"6b23dc7307d15eeb91341b0c"},"status":"doing","createdAt":"2026-12-17T12:58:38.581Z","updatedAt":"2026-12-17T12:59:00.855Z","id":"6b23dc7e07d15eeb91341b0d"}
+
 $ curl.exe -i 'http://localhost:8080/api/tasks?status=doing'
 HTTP/1.1 200 OK
 {"items":[{"title":"Exercise task endpoints (updated)","course":{"name":"Integration Testing","code":"TST901","id":"6b23dc7307d15eeb91341b0c"},"status":"doing","createdAt":"2026-12-17T12:58:38.581Z","updatedAt":"2026-12-17T12:59:00.855Z","id":"6b23dc7e07d15eeb91341b0d"}],"page":1,"limit":10,"total":1}
@@ -161,6 +175,8 @@ HTTP/1.1 200 OK
 Created the `TST901` task above, ran `docker compose down`, then `docker compose up -d`. The following request still returned the same task (`total: 1`), confirming the named volume retained it:
 
 ```text
+$ docker compose down
+$ docker compose up -d
 $ curl.exe -i http://localhost:8080/api/tasks?course=6b23dc7307d15eeb91341b0c
 HTTP/1.1 200 OK
 {"items":[{"title":"Exercise task endpoints (updated)","course":{"name":"Integration Testing","code":"TST901","id":"6b23dc7307d15eeb91341b0c"},"status":"doing","createdAt":"2026-12-17T12:58:38.581Z","updatedAt":"2026-12-17T12:59:00.855Z","id":"6b23dc7e07d15eeb91341b0d"}],"page":1,"limit":10,"total":1}
@@ -168,14 +184,23 @@ HTTP/1.1 200 OK
 
 `docker compose down -v` would also remove the named volume and delete the persisted database data. In the Compose stack, opening or refreshing `/courses/6b23dc27d233e97369168398` returned `200 OK` with `Content-Type: text/html`; nginx served `index.html` for the direct React Router URL. The course URL was opened in Edge as well.
 
+```text
+$ curl.exe -i http://localhost:8080/courses/6b23dc27d233e97369168398
+HTTP/1.1 200 OK
+Content-Type: text/html
+<!doctype html> ... <title>Study Tracker</title> ...
+```
+
 ### API outage and MongoDB authentication
 
 After `docker compose stop api`, requesting `/api/tasks` through nginx returned:
 
 ```text
+$ docker compose stop api
 $ curl.exe -i http://localhost:8080/api/tasks
 HTTP/1.1 502 Bad Gateway
 Content-Type: text/html
+$ docker compose start api
 ```
 
 nginx returns 502 because its API upstream is stopped; `docker compose start api` restored the service.
@@ -227,5 +252,5 @@ Compose's Mongo service has a health check that runs a MongoDB ping. `depends_on
 ## Challenges
 
 - The provided workspace did not contain a Git repository, so a new repository was initialized for this standalone project.
-- Docker CLI is installed, but its engine was not available during implementation; integration evidence remains uncollected until Docker Desktop is running.
+- Docker Desktop was unavailable at first; it was started later and the full Compose build, API checks, persistence check, and authentication check were completed.
 - The supplied repository, [`kzyad3337-web/assignment-bonus`](https://github.com/kzyad3337-web/assignment-bonus), was used for delivery. Its commit messages show the implementation stages, but the commits were made on the same day and do not show work spread across multiple days.
