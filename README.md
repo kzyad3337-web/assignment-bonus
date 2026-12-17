@@ -91,7 +91,7 @@ docker compose exec api node seed.js
 
 ## Testing evidence and current run status
 
-This workspace has Node `v24.18.0`, npm `11.16.0` and Docker CLI `29.9.3`. Both lockfiles were generated, and the client production build succeeded. The server dependency resolution reported **0 vulnerabilities**; the client lock generation reported **3 high severity advisories** (npm's output did not include advisory details). The Docker images target Node 26 LTS, which is newer than the installed local Node, so the API and Compose stack still need to be built on a compatible runtime. Review the client advisories before submission.
+This workspace has Node `v24.18.0`, npm `11.16.0` and Docker CLI `29.9.3`. Both lockfiles were generated, and the client production build succeeded twice, including after adding the course form to the course details page. The server dependency resolution reported **0 vulnerabilities**; the client lock generation reported **3 high severity advisories** (npm's output did not include advisory details). The Docker images target Node 26 LTS, which is newer than the installed local Node, so the API and Compose stack still need to be built on a compatible runtime. Review the client advisories before submission.
 
 Client build output from `npm run build`:
 
@@ -106,15 +106,14 @@ rendering chunks...
 computing gzip size...
 dist/index.html                   0.41 kB │ gzip:  0.29 kB
 dist/assets/index-BK1EQ1aC.css    4.97 kB │ gzip:  1.72 kB
-dist/assets/index-CIjA2BgH.js   227.71 kB │ gzip: 72.94 kB
-✓ built in 1.32s
+dist/assets/index-WBunjMBe.js   228.55 kB │ gzip: 73.06 kB
+✓ built in 1.40s
 ```
 
 The Docker daemon was not running during this work. The actual `docker info --format '{{.ServerVersion}}'` output was:
 
 ```text
-WARNING: Error loading config file: open C:\Users\ziad\.docker\config.json: Access is denied.
-failed to connect to the docker API at npipe:////./pipe/docker_engine; check if the path is correct and if the daemon is running: open //./pipe/docker_engine: The system cannot find the file specified.
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.
 ```
 
 Because the daemon was unavailable, no Compose services, curl API scenarios, MongoDB authentication/persistence checks, browser refresh check, or deliberate API-stop check have been run. No terminal output is claimed for those scenarios. After starting Docker Desktop, capture the real outputs for:
@@ -161,4 +160,4 @@ Compose's Mongo service has a health check that runs a MongoDB ping. `depends_on
 
 - The provided workspace did not contain a Git repository, so a new repository was initialized for this standalone project.
 - Docker CLI is installed, but its engine was not available during implementation; integration evidence remains uncollected until Docker Desktop is running.
-- The supplied GitHub repository is `kzyad3337-web/assignment-bonus`; it now contains 11 meaningful commits created in sequence. Their dates are all the same day, so they do not show development spread across multiple days.
+- The supplied repository, [`kzyad3337-web/assignment-bonus`](https://github.com/kzyad3337-web/assignment-bonus), was used for delivery. Its commit messages show the implementation stages, but the commits were made on the same day and do not show work spread across multiple days.
