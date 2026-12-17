@@ -89,42 +89,110 @@ The seed script upserts three courses and one task per course using stable ident
 docker compose exec api node seed.js
 ```
 
-## Testing evidence and current run status
+## Testing evidence
 
-This workspace has Node `v24.18.0`, npm `11.16.0` and Docker CLI `29.9.3`. Both lockfiles were generated, and the client production build succeeded twice, including after adding the course form to the course details page. The server dependency resolution reported **0 vulnerabilities**; the client lock generation reported **3 high severity advisories** (npm's output did not include advisory details). The Docker images target Node 26 LTS, which is newer than the installed local Node, so the API and Compose stack still need to be built on a compatible runtime. Review the client advisories before submission.
-
-Client build output from `npm run build`:
+The stack was built and started with `docker compose up -d --build` on 17 December 2026. `docker compose ps` showed only nginx publishing a host port:
 
 ```text
-> study-tracker-client@1.0.0 build
-> vite build
-
-vite v6.3.5 building for production...
-transforming...
-✓ 46 modules transformed.
-rendering chunks...
-computing gzip size...
-dist/index.html                   0.41 kB │ gzip:  0.29 kB
-dist/assets/index-BK1EQ1aC.css    4.97 kB │ gzip:  1.72 kB
-dist/assets/index-WBunjMBe.js   228.55 kB │ gzip: 73.06 kB
-✓ built in 1.40s
+NAME                       IMAGE                    COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+assignment-bonus-api-1     assignment-bonus-api     "docker-entrypoint.s…"   api       54 seconds ago   Up 46 seconds             3000/tcp
+assignment-bonus-mongo-1   mongo:8.0.5              "docker-entrypoint.s…"   mongo    54 seconds ago   Up 52 seconds (healthy)   27017/tcp
+assignment-bonus-nginx-1   assignment-bonus-nginx   "/docker-entrypoint.…"   nginx    53 seconds ago   Up 45 seconds             0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
 ```
 
-The Docker daemon was not running during this work. The actual `docker info --format '{{.ServerVersion}}'` output was:
+### API error responses
+
+These were the status lines and JSON response bodies returned by curl through nginx:
 
 ```text
-failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.
+$ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"name":' http://localhost:8080/api/courses
+HTTP/1.1 400 Bad Request
+{"error":{"status":400,"message":"Invalid JSON"}}
+
+$ curl.exe -i http://localhost:8080/api/courses/not-an-id
+HTTP/1.1 400 Bad Request
+{"error":{"status":400,"message":"Invalid id"}}
+
+$ curl.exe -i http://localhost:8080/api/courses/000000000000000000000000
+HTTP/1.1 404 Not Found
+{"error":{"status":404,"message":"Course not found"}}
+
+$ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"name":"A","code":"VLD001"}' http://localhost:8080/api/courses
+HTTP/1.1 400 Bad Request
+{"error":{"status":400,"message":"Validation failed","details":[{"field":"name","message":"Path `name` (`A`, length 1) is shorter than the minimum allowed length (2)."}]}}
+
+$ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"name":"Duplicate","code":"web101"}' http://localhost:8080/api/courses
+HTTP/1.1 409 Conflict
+{"error":{"status":409,"message":"Duplicate value"}}
+
+$ curl.exe -i -X DELETE http://localhost:8080/api/courses/6b23dc27d233e97369168398
+HTTP/1.1 409 Conflict
+{"error":{"status":409,"message":"Course still has tasks"}}
+
+$ curl.exe -i http://localhost:8080/api/no-such-route
+HTTP/1.1 404 Not Found
+{"error":{"status":404,"message":"Cannot GET /api/no-such-route"}}
+
+$ curl.exe -i -H 'Content-Type: application/json' --data-raw '{"title":"No course","course":"000000000000000000000001"}' http://localhost:8080/api/tasks
+HTTP/1.1 404 Not Found
+{"error":{"status":404,"message":"Course does not exist"}}
 ```
 
-Because the daemon was unavailable, no Compose services, curl API scenarios, MongoDB authentication/persistence checks, browser refresh check, or deliberate API-stop check have been run. No terminal output is claimed for those scenarios. After starting Docker Desktop, capture the real outputs for:
+### CRUD and task listing
 
-```bash
-docker compose up -d --build
-docker compose ps
-curl -i http://localhost:8080/api/courses
+The live API returned `201 Created` when creating course `TST901` (id `6b23dc7307d15eeb91341b0c`) and its task (id `6b23dc7e07d15eeb91341b0d`). `PATCH /api/tasks/6b23dc7e07d15eeb91341b0d` returned `200 OK` with the changed title and status `doing`. Course PATCH returned `200 OK` when changing the seeded Web Programming name; the original name was restored. After persistence was checked, deleting the task and its course each returned `204 No Content`.
+
+```text
+$ curl.exe -i 'http://localhost:8080/api/tasks?status=doing'
+HTTP/1.1 200 OK
+{"items":[{"title":"Exercise task endpoints (updated)","course":{"name":"Integration Testing","code":"TST901","id":"6b23dc7307d15eeb91341b0c"},"status":"doing","createdAt":"2026-12-17T12:58:38.581Z","updatedAt":"2026-12-17T12:59:00.855Z","id":"6b23dc7e07d15eeb91341b0d"}],"page":1,"limit":10,"total":1}
+
+$ curl.exe -i 'http://localhost:8080/api/tasks?course=6b23dc7307d15eeb91341b0c'
+HTTP/1.1 200 OK
+{"items":[{"title":"Exercise task endpoints (updated)","course":{"name":"Integration Testing","code":"TST901","id":"6b23dc7307d15eeb91341b0c"},"status":"doing","createdAt":"2026-12-17T12:58:38.581Z","updatedAt":"2026-12-17T12:59:00.855Z","id":"6b23dc7e07d15eeb91341b0d"}],"page":1,"limit":10,"total":1}
+
+$ curl.exe -i 'http://localhost:8080/api/tasks?page=2&limit=2'
+HTTP/1.1 200 OK
+{"items":[{"course":{"code":"CS201","name":"Data Structures","id":"6b23dc27d233e9736916839a"},"title":"Review Data Structures","createdAt":"2026-12-17T12:57:11.024Z","status":"todo","updatedAt":"2026-12-17T12:57:11.024Z","id":"6b23dc27d233e9736916839b"},{"course":{"code":"WEB101","name":"Web Programming","id":"6b23dc27d233e97369168398"},"title":"Review Web Programming","createdAt":"2026-12-17T12:57:11.017Z","status":"todo","updatedAt":"2026-12-17T12:57:11.017Z","id":"6b23dc27d233e97369168399"}],"page":2,"limit":2,"total":4}
 ```
 
-Then exercise each error case and list request with curl, save the actual response/status evidence here, create a task and confirm it remains after `docker compose down` / `up -d`, refresh `/courses/<id>` in a browser, and test nginx while only the API is stopped. MongoDB auth can be checked with `docker compose exec mongo mongosh --quiet --eval "db.adminCommand('listDatabases')"` (unauthenticated) and then with `-u "$MONGO_ROOT_USERNAME" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin`. The first command should be rejected; record the observed output rather than assuming it.
+### Persistence and browser refresh
+
+Created the `TST901` task above, ran `docker compose down`, then `docker compose up -d`. The following request still returned the same task (`total: 1`), confirming the named volume retained it:
+
+```text
+$ curl.exe -i http://localhost:8080/api/tasks?course=6b23dc7307d15eeb91341b0c
+HTTP/1.1 200 OK
+{"items":[{"title":"Exercise task endpoints (updated)","course":{"name":"Integration Testing","code":"TST901","id":"6b23dc7307d15eeb91341b0c"},"status":"doing","createdAt":"2026-12-17T12:58:38.581Z","updatedAt":"2026-12-17T12:59:00.855Z","id":"6b23dc7e07d15eeb91341b0d"}],"page":1,"limit":10,"total":1}
+```
+
+`docker compose down -v` would also remove the named volume and delete the persisted database data. In the Compose stack, opening or refreshing `/courses/6b23dc27d233e97369168398` returned `200 OK` with `Content-Type: text/html`; nginx served `index.html` for the direct React Router URL. The course URL was opened in Edge as well.
+
+### API outage and MongoDB authentication
+
+After `docker compose stop api`, requesting `/api/tasks` through nginx returned:
+
+```text
+$ curl.exe -i http://localhost:8080/api/tasks
+HTTP/1.1 502 Bad Gateway
+Content-Type: text/html
+```
+
+nginx returns 502 because its API upstream is stopped; `docker compose start api` restored the service.
+
+An unauthenticated MongoDB command failed, while the authenticated command succeeded:
+
+```text
+$ docker compose exec -T mongo mongosh --quiet --eval "db.adminCommand('listDatabases')"
+MongoServerError: Command listDatabases requires authentication
+
+$ docker compose exec -T mongo sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({listDatabases:1}).ok"'
+1
+```
+
+### Build and dependency audit
+
+The client was built locally and in the multi-stage Docker build with Vite `6.4.6`. `npm audit` for the client reported `found 0 vulnerabilities`; the API Docker build also reported `found 0 vulnerabilities`.
 
 ## Self-study
 
